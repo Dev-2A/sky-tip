@@ -25,3 +25,12 @@ func TestEveryFileExists(t *testing.T) {
 		}
 	}
 }
+
+func TestEveryIconExists(t *testing.T) {
+	for _, w := range weather.All {
+		data, err := Icon(w)
+		if err != nil || !bytes.HasPrefix(data, []byte{0, 0, 1, 0}) {
+			t.Errorf("%s: 아이콘이 없거나 형식이 달라: %v", w, err)
+		}
+	}
+}

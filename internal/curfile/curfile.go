@@ -59,3 +59,16 @@ func Encode(img *image.NRGBA, hotspot image.Point) ([]byte, error) {
 	}
 	return buf.Bytes(), nil
 }
+
+// EncodeIcon은 그림을 아이콘 파일(.ico)로 바꿈.
+// .cur와 거의 같고, 종류 번호와 클릭 지점 자리에 적는 값만 다름.
+func EncodeIcon(img *image.NRGBA) ([]byte, error) {
+	data, err := Encode(img, image.Point{})
+	if err != nil {
+		return nil, err
+	}
+	binary.LittleEndian.PutUint16(data[2:], 1)   // 종류: 1 = 아이콘
+	binary.LittleEndian.PutUint16(data[10:], 1)  // 면 수
+	binary.LittleEndian.PutUint16(data[12:], 32) // 색 비트
+	return data, nil
+}

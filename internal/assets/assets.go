@@ -21,3 +21,8 @@ func Load(size int, w weather.Kind, role cursor.Role) ([]byte, error) {
 	}
 	return data, nil
 }
+
+// Icon은 날씨에 맞는 트레이 아이콘을 꺼냄.
+func Icon(w weather.Kind) ([]byte, error) {
+	return files.ReadFile("files/" + cursor.IconPath(w))
+}

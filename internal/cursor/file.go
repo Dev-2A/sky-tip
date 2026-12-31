@@ -18,3 +18,6 @@ func Path(size int, w weather.Kind, r Role) string {
 	}
 	return fmt.Sprintf("%d/%s/%s.%s", size, w, r, extension)
 }
+
+// IconPath는 작업 표시줄 트레이 아이콘의 위치.
+func IconPath(w weather.Kind) string { return fmt.Sprintf("icon/%s.ico", w) }

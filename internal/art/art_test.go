@@ -67,3 +67,17 @@ func TestSandFollowsWeather(t *testing.T) {
 		t.Error("모래 색이 날씨와 달라")
 	}
 }
+
+func TestIconFillsCanvas(t *testing.T) {
+	for _, w := range weather.All {
+		area := box{ViewBox, ViewBox, 0, 0}
+		for _, s := range Icon(w) {
+			b := s.bounds()
+			area = box{min(area.left, b.left), min(area.top, b.top), max(area.right, b.right), max(area.bottom, b.bottom)}
+		}
+		longest := max(area.right-area.left, area.bottom-area.top)
+		if math.Abs(longest-ViewBox) > 0.01 || area.left < -0.01 || area.top < -0.01 {
+			t.Errorf("%s: 아이콘이 도화지에 맞지 않아: %+v", w, area)
+		}
+	}
+}

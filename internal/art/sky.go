@@ -126,3 +126,26 @@ func cloud(x, y, scale float64, fill, line string) []Shape {
 	return path("M2.500 9.500a3 3 0 0 1 .3-6a4.200 4.200 0 0 1 7.800-.4a3.250 3.250 0 0 1 .4 6.400z",
 		style{fill: fill, stroke: line, width: 1.1 / scale}, identity.translate(x, y).scale(scale))
 }
+
+// Icon은 날씨 그림만 도화지에 꽉 차게 키움. 트레이 아이콘에 사용.
+func Icon(w weather.Kind) []Shape {
+	shapes := sky(w, 3) // 별이 밝고 빗방울이 고루 퍼진 장
+	area := shapes[0].bounds()
+	for _, s := range shapes[1:] {
+		b := s.bounds()
+		area.left, area.right = min(area.left, b.left), max(area.right, b.right)
+		area.top, area.bottom = min(area.top, b.top), max(area.bottom, b.bottom)
+	}
+
+	width, height := area.right-area.left, area.bottom-area.top
+	scale := ViewBox / max(width, height)
+	m := identity.translate((ViewBox-width*scale)/2, (ViewBox-height*scale)/2).
+		scale(scale).translate(-area.left, -area.top)
+	for i := range shapes {
+		shapes[i].Width *= scale
+		for j, p := range shapes[i].Points {
+			shapes[i].Points[j] = m.apply(p)
+		}
+	}
+	return shapes
+}

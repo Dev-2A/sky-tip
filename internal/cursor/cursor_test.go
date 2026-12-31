@@ -1,6 +1,11 @@
 package cursor
 
-import "testing"
+import (
+	"slices"
+	"testing"
+
+	"github.com/Dev-2A/sky-tip/internal/weather"
+)
 
 func TestRoles(t *testing.T) {
 	if len(All) != 13 {
@@ -24,5 +29,20 @@ func TestRoles(t *testing.T) {
 	}
 	if weathered != 5 {
 		t.Errorf("날씨 그림이 붙는 커서 = %d종, 기대한 값 = 5종", weathered)
+	}
+}
+
+func TestPaths(t *testing.T) {
+	if !slices.Equal(Sizes, []int{32, 48}) {
+		t.Errorf("크기 = %v, 기대한 값 = [32 48]", Sizes)
+	}
+	if got := Path(48, weather.Rain, Arrow); got != "48/rain/arrow.ani" {
+		t.Errorf("움직이는 커서 위치 = %s", got)
+	}
+	if got := Path(32, weather.Sun, Move); got != "32/sun/move.cur" {
+		t.Errorf("멈춘 커서 위치 = %s", got)
+	}
+	if got := IconPath(weather.Fog); got != "icon/fog.ico" {
+		t.Errorf("아이콘 위치 = %s", got)
 	}
 }

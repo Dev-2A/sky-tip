@@ -45,11 +45,7 @@ func run() error {
 				if err != nil {
 					return fmt.Errorf("%s %s: %w", w, role, err)
 				}
-				path := filepath.Join(outputDir, filepath.FromSlash(cursor.Path(size, w, role)))
-				if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
-					return err
-				}
-				if err := os.WriteFile(path, data, 0o644); err != nil {
+				if err := save(cursor.Path(size, w, role), data); err != nil {
 					return err
 				}
 				count++
@@ -57,12 +53,31 @@ func run() error {
 		}
 	}
 
+	for _, w := range weather.All {
+		data, err := curfile.EncodeIcon(art.Render(art.Icon(w), 32))
+		if err != nil {
+			return err
+		}
+		if err := save(cursor.IconPath(w), data); err != nil {
+			return err
+		}
+	}
+
 	if err := writePreview(); err != nil {
 		return err
 	}
-	fmt.Printf("커서 파일 %d개를 만들었어: %s\n", count, outputDir)
+	fmt.Printf("커서 파일 %d개와 아이콘 %d개를 만들었어: %s\n", count, len(weather.All), outputDir)
 	fmt.Printf("한눈에 보기: %s\n", previewPath)
 	return nil
+}
+
+// save는 결과물 폴더 안에 파일을 쓴다. 필요한 폴더도 같이 만든다.
+func save(name string, data []byte) error {
+	path := filepath.Join(outputDir, filepath.FromSlash(name))
+	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+		return err
+	}
+	return os.WriteFile(path, data, 0o644)
 }
 
 // build는 커서 파일 하나의 내용을 만듦.
