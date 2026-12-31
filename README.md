@@ -77,3 +77,8 @@ go build -trimpath -ldflags "-H=windowsgui -s -w" -o sky-tip.exe .
 
 - [Weather data by Open-Meteo.com](https://open-meteo.com/) ([CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)). 날씨 코드를 10종으로 묶어서 사용해요
 - [fyne.io/systray](https://github.com/fyne-io/systray), [Go](https://go.dev/). 라이선스는 [THIRD_PARTY_LICENSES.txt](THIRD_PARTY_LICENSES.txt)에 있어요
+
+## 라이선스
+
+- 코드: [MIT](LICENSE)
+- 커서와 아이콘 그림: [CC BY-NC 4.0](LICENSE-ART.md). 상업적으로 이용할 수 없어요

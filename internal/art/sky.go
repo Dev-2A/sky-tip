@@ -1,3 +1,5 @@
+// 이 파일에 적힌 그림의 모양과 색은 MIT가 아니라 CC BY-NC 4.0을 따른다. (LICENSE-ART.md)
+
 package art
 
 import (
