@@ -2,6 +2,8 @@ package main
 
 import (
 	"errors"
+	"fmt"
+	"os"
 
 	"golang.org/x/sys/windows"
 )
@@ -27,4 +29,18 @@ func openURL(address string) error {
 		return err
 	}
 	return windows.ShellExecute(0, nil, target, nil, nil, windows.SW_SHOWNORMAL)
+}
+
+// showError는 오류를 창으로 보여준다. exe로 켜면 터미널이 없어서 글자만 찍으면 아무도 못 본다.
+func showError(message error) {
+	fmt.Fprintln(os.Stderr, "오류:", message)
+	text, err := windows.UTF16PtrFromString(message.Error())
+	if err != nil {
+		return
+	}
+	title, err := windows.UTF16PtrFromString("Sky Tip")
+	if err != nil {
+		return
+	}
+	windows.MessageBox(0, text, title, windows.MB_OK|windows.MB_ICONWARNING)
 }

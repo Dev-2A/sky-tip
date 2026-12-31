@@ -10,6 +10,7 @@ import (
 	"fyne.io/systray"
 
 	"github.com/Dev-2A/sky-tip/internal/assets"
+	"github.com/Dev-2A/sky-tip/internal/autostart"
 	"github.com/Dev-2A/sky-tip/internal/config"
 	"github.com/Dev-2A/sky-tip/internal/cursor"
 	"github.com/Dev-2A/sky-tip/internal/weather"
@@ -27,7 +28,7 @@ func main() {
 		err = run()
 	}
 	if err != nil {
-		fmt.Fprintln(os.Stderr, "오류:", err)
+		showError(err)
 		os.Exit(1)
 	}
 	fmt.Println("원래 커서로 되돌렸어 💙")
@@ -44,6 +45,13 @@ func run() error {
 	cfg, err := config.Load(path)
 	if err != nil {
 		log.Println("설정을 읽지 못해서 기본값을 써:", err)
+	}
+
+	// exe를 다른 폴더로 옮겼을 수 있으니 자동 실행에 적힌 위치를 새로 적는다.
+	if autostart.Available() && autostart.Enabled() {
+		if err := autostart.Set(true); err != nil {
+			log.Println("자동 실행 위치를 고치지 못했어:", err)
+		}
 	}
 
 	a := newApp(cfg, path)

@@ -1,18 +1,20 @@
 package main
 
 import (
+	"fmt"
 	"log"
 	"os"
 
 	"fyne.io/systray"
 
 	"github.com/Dev-2A/sky-tip/internal/assets"
+	"github.com/Dev-2A/sky-tip/internal/autostart"
 	"github.com/Dev-2A/sky-tip/internal/weather"
 )
 
 // menu는 나중에 글자나 체크 표시를 바꿀 메뉴들.
 type menu struct {
-	status, live, plain, pause *systray.MenuItem
+	status, live, plain, pause, autostart *systray.MenuItem
 
 	previews map[weather.Kind]*systray.MenuItem
 	cities   map[string]*systray.MenuItem
@@ -52,10 +54,15 @@ func (a *app) buildMenu() menu {
 		a.onClick(item, func() { a.cfg.Size = pixels; a.save(); a.refresh() })
 	}
 
-	m.plain = systray.AddMenuItemCheckbox("글자 입력  커서에 그림 빼기", "", false)
+	m.plain = systray.AddMenuItemCheckbox("글자 입력 커서에 그림 빼기", "", false)
 	a.onClick(m.plain, func() { a.cfg.PlainText = !a.cfg.PlainText; a.save(); a.refresh() })
 	m.pause = systray.AddMenuItemCheckbox("잠깐 끄기", "", false)
 	a.onClick(m.pause, func() { a.paused = !a.paused; a.refresh() })
+	m.autostart = systray.AddMenuItemCheckbox("PC 켤 때 자동 실행", "", false)
+	a.onClick(m.autostart, a.toggleAutostart)
+	if !autostart.Available() {
+		m.autostart.Disable()
+	}
 	systray.AddSeparator()
 
 	credit := systray.AddMenuItem("날씨 데이터: Open-Meteo.com", "")
@@ -87,6 +94,13 @@ func (a *app) changeCity(name string) {
 	a.save()
 	a.updateMenu() // 커서는 새 날씨가 올 때까지 그대로 둠
 	a.check()
+}
+
+func (a *app) toggleAutostart() {
+	if err := autostart.Set(!autostart.Enabled()); err != nil {
+		showError(fmt.Errorf("자동 실행을 바꾸지 못했어: %w", err))
+	}
+	a.updateMenu()
 }
 
 // statusText는 메뉴 맨 위에 보여줄 한 줄.
@@ -128,6 +142,7 @@ func (a *app) updateMenu() {
 	check(a.menu.live, a.preview == "")
 	check(a.menu.plain, a.cfg.PlainText)
 	check(a.menu.pause, a.paused)
+	check(a.menu.autostart, autostart.Enabled())
 	for w, item := range a.menu.previews {
 		check(item, w == a.preview)
 	}
