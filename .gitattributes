@@ -1,1 +1,4 @@
 * text=auto eol=lf
+*.ani binary
+*.cur binary
+*.png binary

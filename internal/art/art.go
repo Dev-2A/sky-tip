@@ -28,67 +28,96 @@ type Shape struct {
 // Render는 도형들을 순서대로 겹쳐 size×size 그림으로 만듦.
 func Render(shapes []Shape, size int) *image.NRGBA {
 	img := image.NewNRGBA(image.Rect(0, 0, size, size))
-	step := float64(ViewBox) / float64(size*samples)
+	pixel := float64(ViewBox) / float64(size)
+	step := pixel / samples
 
+	boxes := make([]box, len(shapes))
+	for i, s := range shapes {
+		boxes[i] = s.bounds()
+	}
+
+	near := make([]Shape, 0, len(shapes))
 	for y := range size {
 		for x := range size {
-			var r, g, b, hit float64
-			for i := range samples * samples {
-				p := Point{
-					X: (float64(x*samples+i%samples) + 0.5) * step,
-					Y: (float64(y*samples+i/samples) + 0.5) * step,
+			left, top := float64(x)*pixel, float64(y)*pixel
+
+			// 이 픽셀 근처에 있는 도형만 계산해서 시간을 아낌.
+			near = near[:0]
+			for i, b := range boxes {
+				if b.touches(left, top, pixel) {
+					near = append(near, shapes[i])
 				}
-				c := colorAt(shapes, p)
-				if c.A == 0 {
-					continue
-				}
-				r += float64(c.R)
-				g += float64(c.G)
-				b += float64(c.B)
-				hit++
 			}
-			if hit == 0 {
+			if len(near) == 0 {
+				continue
+			}
+
+			var sum paint
+			for i := range samples * samples {
+				c := paintAt(near, Point{
+					X: left + (float64(i%samples)+0.5)*step,
+					Y: top + (float64(i/samples)+0.5)*step,
+				})
+				sum.r += c.r
+				sum.g += c.g
+				sum.b += c.b
+				sum.a += c.a
+			}
+			if sum.a == 0 {
 				continue
 			}
 			img.SetNRGBA(x, y, color.NRGBA{
-				R: uint8(math.Round(r / hit)),
-				G: uint8(math.Round(g / hit)),
-				B: uint8(math.Round(b / hit)),
-				A: uint8(math.Round(hit / (samples * samples) * 255)),
+				R: uint8(math.Round(sum.r / sum.a)),
+				G: uint8(math.Round(sum.g / sum.a)),
+				B: uint8(math.Round(sum.b / sum.a)),
+				A: uint8(math.Round(sum.a / (samples * samples) * 255)),
 			})
 		}
 	}
 	return img
 }
 
-// colorAt은 한 지점에서 맨 위에 보이는 색을 찾음.
-func colorAt(shapes []Shape, p Point) color.NRGBA {
-	var top color.NRGBA
+// paint는 겹쳐 칠하는 중이 색. r, g, b에는 불투명도 a(0~1)가 이미 곱해져 있음.
+type paint struct{ r, g, b, a float64 }
+
+// over는 지금 색 위에 c를 덧칠함.
+func (p paint) over(c color.NRGBA) paint {
+	a := float64(c.A) / 255
+	return paint{
+		r: float64(c.R)*a + p.r*(1-a),
+		g: float64(c.G)*a + p.g*(1-a),
+		b: float64(c.B)*a + p.b*(1-a),
+		a: a + p.a*(1-a),
+	}
+}
+
+// paintAt은 한 지점의 색을 아래 도형부터 차례로 칠해서 구함.
+func paintAt(shapes []Shape, p Point) paint {
+	var result paint
 	for _, s := range shapes {
 		switch {
-		case s.Stroke.A > 0 && s.distance(p) <= s.Width/2:
-			top = s.Stroke
+		case s.Stroke.A > 0 && s.nearLine(p):
+			result = result.over(s.Stroke)
 		case s.Fill.A > 0 && s.contains(p):
-			top = s.Fill
+			result = result.over(s.Fill)
 		}
 	}
-	return top
+	return result
 }
 
-// distance는 점에서 가장 가까운 선까지의 거리.
+// nearLine은 점이 선 굵기 안에 들어오는지 확인.
 // 거리로 선을 그리면 SVG의 round 끝·모서리와 같은 모양이 됨.
-func (s Shape) distance(p Point) float64 {
-	best := math.Inf(1)
+func (s Shape) nearLine(p Point) bool {
+	limit := s.Width * s.Width / 4 // 제곱끼리 비교하면 느린 제곱근 계산을 안 해도 됨
 	for i := 1; i < len(s.Points); i++ {
-		best = min(best, segmentDistance(p, s.Points[i-1], s.Points[i]))
+		if squaredDistance(p, s.Points[i-1], s.Points[i]) <= limit {
+			return true
+		}
 	}
-	if s.Closed {
-		best = min(best, segmentDistance(p, s.Points[len(s.Points)-1], s.Points[0]))
-	}
-	return best
+	return s.Closed && squaredDistance(p, s.Points[len(s.Points)-1], s.Points[0]) <= limit
 }
 
-// contains는 점이 도형 안에 있는지 봄. 옆으로 선을 그어 테두리와 만나는 횟수가 홀수면 안쪽.
+// contains는 점이 도형 안에 있는지 확인. 옆으로 선을 그어 테두리와 만나는 횟수가 홀수면 안쪽.
 func (s Shape) contains(p Point) bool {
 	inside := false
 	j := len(s.Points) - 1
@@ -102,7 +131,8 @@ func (s Shape) contains(p Point) bool {
 	return inside
 }
 
-func segmentDistance(p, a, b Point) float64 {
+// squaredDistance는 점 p와 선분 ab 사이 거리의 제곱.
+func squaredDistance(p, a, b Point) float64 {
 	dx, dy := b.X-a.X, b.Y-a.Y
 	length := dx*dx + dy*dy
 	t := 0.0
@@ -110,5 +140,23 @@ func segmentDistance(p, a, b Point) float64 {
 		t = ((p.X-a.X)*dx + (p.Y-a.Y)*dy) / length
 		t = max(0, min(1, t))
 	}
-	return math.Hypot(p.X-(a.X+t*dx), p.Y-(a.Y+t*dy))
+	x, y := p.X-(a.X+t*dx), p.Y-(a.Y+t*dy)
+	return x*x + y*y
+}
+
+// box는 도형을 감싸는 네모.
+type box struct{ left, top, right, bottom float64 }
+
+func (s Shape) bounds() box {
+	b := box{math.Inf(1), math.Inf(1), math.Inf(-1), math.Inf(-1)}
+	for _, p := range s.Points {
+		b.left, b.right = min(b.left, p.X), max(b.right, p.X)
+		b.top, b.bottom = min(b.top, p.Y), max(b.bottom, p.Y)
+	}
+	half := s.Width / 2
+	return box{b.left - half, b.top - half, b.right + half, b.bottom + half}
+}
+
+func (b box) touches(left, top, pixel float64) bool {
+	return b.left <= left+pixel && b.right >= left && b.top <= top+pixel && b.bottom >= top
 }

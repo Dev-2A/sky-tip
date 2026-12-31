@@ -39,3 +39,20 @@ func TestEncodeRejectsBadInput(t *testing.T) {
 		t.Error("클릭 지점이 그림 밖인데 통과했어")
 	}
 }
+
+func TestEncodeAni(t *testing.T) {
+	data := EncodeAni([][]byte{[]byte("abcd"), []byte("efg")}, 19)
+
+	if string(data[:4]) != "RIFF" || string(data[8:16]) != "ACONanih" {
+		t.Fatalf("머리말이 달라: %q", data[:16])
+	}
+	if size := binary.LittleEndian.Uint32(data[4:]); int(size) != len(data)-8 {
+		t.Errorf("적힌 크기 = %d, 실제 = %d", size, len(data)-8)
+	}
+	if frames := binary.LittleEndian.Uint32(data[24:]); frames != 2 {
+		t.Errorf("장 수 = %d, 기대한 값 = 2", frames)
+	}
+	if ticks := binary.LittleEndian.Uint32(data[48:]); ticks != 19 {
+		t.Errorf("한 장의 시간 = %d, 기대한 값 = 19", ticks)
+	}
+}

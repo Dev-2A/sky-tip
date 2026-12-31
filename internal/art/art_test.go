@@ -1,32 +1,69 @@
 package art
 
-import "testing"
+import (
+	"image"
+	"math"
+	"testing"
 
-func TestSunnyArrow(t *testing.T) {
-	for _, size := range []int{32, 48, 64} {
-		img := Render(SunnyArrow(), size)
-		scale := float64(size) / ViewBox
+	"github.com/Dev-2A/sky-tip/internal/cursor"
+	"github.com/Dev-2A/sky-tip/internal/weather"
+)
 
-		tests := []struct {
-			name string
-			x, y float64 // SVG 좌표
-			want any
-		}{
-			{"화살표 안쪽은 흰색", 4, 11, white},
-			{"해 가운데는 노란색", 24, 8, sunFill},
-			{"오른쪽 아래는 투명", 30, 30, nil},
+func TestParsePath(t *testing.T) {
+	lines := parsePath("M1 2h3v4l-1-.5zM5 5a2 2 0 1 1 4 0")
+	if len(lines) != 2 {
+		t.Fatalf("선 = %d개, 기대한 값 = 2개", len(lines))
+	}
+	want := []Point{{1, 2}, {4, 2}, {4, 6}, {3, 5.5}}
+	for i, p := range lines[0].points {
+		if p != want[i] {
+			t.Errorf("%d번째 점 = %v, 기대한 값 = %v", i, p, want[i])
 		}
-		for _, tt := range tests {
-			got := img.NRGBAAt(int(tt.x*scale), int(tt.y*scale))
-			if tt.want == nil {
-				if got.A != 0 {
-					t.Errorf("%d픽셀, %s: 투명해야 하는데 %v", size, tt.name, got)
+	}
+	if !lines[0].closed || lines[1].closed {
+		t.Error("z가 있는 선만 닫혀야 해")
+	}
+	for _, p := range lines[1].points {
+		if r := math.Hypot(p.X-7, p.Y-5); math.Abs(r-2) > 1e-9 {
+			t.Errorf("호의 점 %v이 원에서 벗어났어: 반지름 %g", p, r)
+		}
+	}
+}
+
+// 모든 날씨와 커서를 그려 보고, 그림이 비었거나 클릭 지점이 엉뚱한 곳에 있지 않은지 본다.
+func TestEveryCursor(t *testing.T) {
+	roles := append([]cursor.Role{cursor.TextPlain}, cursor.All...)
+	for _, w := range weather.All {
+		for _, role := range roles {
+			img := Render(Cursor(w, role, 0), 32)
+			hot := Hotspot(role, 32)
+
+			found := false
+			for y := hot.Y - 1; y <= hot.Y+1; y++ {
+				for x := hot.X - 1; x <= hot.X+1; x++ {
+					found = found || img.NRGBAAt(x, y).A > 0
 				}
-				continue
 			}
-			if got != tt.want {
-				t.Errorf("%d픽셀, %s: %v, 기대한 값 %v", size, tt.name, got, tt.want)
+			if !found {
+				t.Errorf("%s/%s: 클릭 지점 %v 근처에 그림이 없어", w, role, hot)
+			}
+
+			moving := string(img.Pix) != string(Render(Cursor(w, role, 1), 32).Pix)
+			if moving != role.HasWeather() {
+				t.Errorf("%s/%s: 움직임 = %v, 기대한 값 = %v", w, role, moving, role.HasWeather())
 			}
 		}
+	}
+}
+
+func TestHotspotScales(t *testing.T) {
+	if got := Hotspot(cursor.Hand, 48); got != image.Pt(9, 2) {
+		t.Errorf("링크 커서 48픽셀 클릭 지점 = %v, 기대한 값 = (9, 2)", got)
+	}
+}
+
+func TestSandFollowsWeather(t *testing.T) {
+	if Sand(weather.Rain) != "#4f9bf0" || Sand(weather.Sun) != "#ffc94d" {
+		t.Error("모래 색이 날씨와 달라")
 	}
 }
